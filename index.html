@@ -202,18 +202,24 @@ function renderBeranda() {
     var rec = r && r[0];
     var area = document.getElementById('areaTombol');
     var ket = document.getElementById('ketAbsen');
-    if (minggu) { area.innerHTML = '<button class="btn" disabled>🌴 HARI MINGGU — LIBUR</button>'; ket.textContent = 'Selamat beristirahat!'; return; }
+    if (minggu) { area.innerHTML = ikonAbsen('🌴', 'Hari Minggu — libur', '#475569', '#1e293b', null); ket.textContent = 'Selamat beristirahat!'; return; }
     if (!rec) {
-      area.innerHTML = '<button class="btn btn-in" onclick="mulaiAbsen(\'in\')">📸 CHECK-IN + FOTO</button>';
+      area.innerHTML = ikonAbsen('📸', 'Ketuk buat check-in + foto', '#22c55e', '#14532d', 'in');
       ket.textContent = 'Kamu belum check-in hari ini.';
     } else if (!rec.checkout_at) {
-      area.innerHTML = '<button class="btn btn-out" onclick="mulaiAbsen(\'out\')">🚪 CHECK-OUT + FOTO</button>';
+      area.innerHTML = ikonAbsen('🚪', 'Ketuk buat check-out + foto', '#ef4444', '#7f1d1d', 'out');
       ket.innerHTML = '✔ Check-in jam <b>' + jamDari(rec.checkin_at) + '</b>' + (rec.status === 'telat' ? ' <span class="badge telat">Telat</span>' : ' <span class="badge hadir">Tepat waktu</span>');
     } else {
-      area.innerHTML = '<button class="btn" disabled>✔ SUDAH ABSEN HARI INI</button>';
+      area.innerHTML = ikonAbsen('✔', 'Sudah absen hari ini', '#475569', '#1e293b', null);
       ket.innerHTML = 'Check-in ' + jamDari(rec.checkin_at) + ' • Check-out ' + jamDari(rec.checkout_at) + '. Sampai jumpa besok!';
     }
   });
+}
+function ikonAbsen(emoji, label, warna, bg, aksi) {
+  var klik = aksi ? ' onclick="mulaiAbsen(\'' + aksi + '\')"' : ' disabled';
+  return '<div style="text-align:center; margin:6px 0 2px;">'
+    + '<button' + klik + ' style="width:96px; height:96px; border-radius:50%; border:3px solid ' + warna + '; background:' + bg + '; font-size:42px; cursor:pointer;">' + emoji + '</button>'
+    + '<div style="color:#94a3b8; font-size:13px; margin-top:8px;">' + label + '</div></div>';
 }
 var timerJam = null;
 function mulaiJam() {
