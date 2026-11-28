@@ -154,7 +154,7 @@ function masukApp() {
   document.getElementById('sapaanNama').textContent = saya.nama;
   document.getElementById('sapaanRole').textContent = saya.role === 'admin' ? 'ADMIN' : 'KARYAWAN';
   var tabs = saya.role === 'admin'
-    ? [['beranda','🏠 Hari Ini'],['izin','📝 Izin'],['gaji','💰 Gaji'],['atur','⚙️ Pengaturan']]
+    ? [['beranda','🏠 Hari Ini'],['izin','📝 Izin'],['gaji','💰 Gaji'],['orang','👥 Per Karyawan'],['atur','⚙️ Pengaturan']]
     : [['beranda','🏠 Beranda'],['izin','📝 Izin'],['gaji','💰 Slip Gaji'],['jadwal','🗓️ Jadwal']];
   var bar = document.getElementById('tabBar'); bar.innerHTML = '';
   tabs.forEach(function(t) {
@@ -173,6 +173,7 @@ function render() {
     if (tabAktif === 'beranda') return renderAdminHariIni();
     if (tabAktif === 'izin') return renderAdminIzin();
     if (tabAktif === 'gaji') return renderAdminGaji();
+    if (tabAktif === 'orang') return renderAdminOrang();
     if (tabAktif === 'atur') return renderAdminAtur();
   } else {
     if (tabAktif === 'beranda') return renderBeranda();
@@ -415,6 +416,50 @@ function renderAdminGaji() {
     var baris = hasil.map(function(h) { total += h.g.total; return '<tr><td class="nama">' + h.u.nama + '</td><td>' + h.g.hadir + '</td><td>' + h.g.telat + '×</td><td class="kanan">' + rupiah(h.u.gaji_pokok) + '</td><td class="kanan">' + rupiah(h.g.potongan) + '</td><td class="kanan"><b>' + rupiah(h.g.total) + '</b></td></tr>'; }).join('');
     document.getElementById('adminGaji').innerHTML = '<table><tr><th class="nama">Nama</th><th>Hadir</th><th>Telat</th><th class="kanan">Pokok</th><th class="kanan">Potongan</th><th class="kanan">Total</th></tr>' + baris + '</table>'
       + '<div class="ket">Total semua: <b>' + rupiah(total) + '</b> • Potongan telat ' + rupiah(settings.potongan_telat) + '/kali (atur di Pengaturan)</div>';
+  });
+}
+
+/* ===== ADMIN: PER KARYAWAN ===== */
+var adminPilihNama = 'Genduk';
+function renderAdminOrang() {
+  var kar = users.filter(function(u){ return u.role === 'karyawan'; });
+  if (!kar.find(function(u){ return u.nama === adminPilihNama; }) && kar[0]) adminPilihNama = kar[0].nama;
+  var tombol = kar.map(function(u) {
+    var aktif = u.nama === adminPilihNama;
+    return '<button class="nama-btn' + (aktif ? ' pilih' : '') + '" style="padding:10px 6px; font-size:14px;" onclick="adminPilihNama=\'' + u.nama + '\'; render();">👤 ' + u.nama + '</button>';
+  }).join('');
+  document.getElementById('konten').innerHTML =
+    '<div class="panel"><h2>👥 Riwayat Absen Per Karyawan</h2>'
+    + '<div class="nama-grid" style="grid-template-columns:1fr 1fr 1fr;">' + tombol + '</div>'
+    + '<div id="isiOrang">Memuat...</div></div>';
+  var d = new Date();
+  var awal = tglStr(new Date(d.getFullYear(), d.getMonth(), 1));
+  var akhir = tglStr(new Date(d.getFullYear(), d.getMonth() + 1, 1));
+  Promise.all([
+    api('absensi_records?user_nama=eq.' + encodeURIComponent(adminPilihNama) + '&tanggal=gte.' + awal + '&tanggal=lt.' + akhir + '&select=*&order=tanggal.desc'),
+    api('absensi_izin?user_nama=eq.' + encodeURIComponent(adminPilihNama) + '&status=eq.disetujui&tanggal_mulai=lt.' + akhir + '&tanggal_selesai=gte.' + awal + '&select=*')
+  ]).then(function(res) {
+    var recs = res[0] || [], izins = res[1] || [];
+    var u = users.find(function(x){ return x.nama === adminPilihNama; });
+    var telat = recs.filter(function(r){ return r.status === 'telat'; }).length;
+    var potongan = telat * (settings.potongan_telat || 0);
+    var ringkas = '<div class="slip" style="margin-bottom:12px;">'
+      + '<div class="baris"><span>Bulan</span><span>' + NAMA_BULAN[d.getMonth()] + ' ' + d.getFullYear() + '</span></div>'
+      + '<div class="baris"><span>Hari hadir</span><span>' + recs.length + ' hari</span></div>'
+      + '<div class="baris"><span>Terlambat</span><span>' + telat + ' kali</span></div>'
+      + '<div class="baris"><span>Izin disetujui</span><span>' + izins.length + ' pengajuan</span></div>'
+      + '<div class="baris"><span>Potongan telat</span><span>' + rupiah(potongan) + '</span></div>'
+      + '<div class="baris total"><span>Gaji diterima</span><span>' + rupiah((u ? u.gaji_pokok : 0) - potongan) + '</span></div></div>';
+    var baris = recs.length ? recs.map(function(r) {
+      var t = new Date(r.tanggal + 'T00:00:00');
+      return '<tr><td class="nama">' + NAMA_HARI[t.getDay()].slice(0,3) + ', ' + t.getDate() + '</td>'
+        + '<td>' + jamDari(r.checkin_at) + '</td><td>' + jamDari(r.checkout_at) + '</td>'
+        + '<td>' + (r.foto_in ? '<img class="thumb-kecil" src="' + r.foto_in + '">' : '—') + '</td>'
+        + '<td>' + (r.status === 'telat' ? '<span class="badge telat">Telat</span>' : '<span class="badge hadir">Tepat</span>')
+        + (r.jarak_in != null ? '<br><span style="color:#94a3b8;">' + r.jarak_in + ' m</span>' : '') + '</td></tr>';
+    }).join('') : '<tr><td colspan="5" style="color:#94a3b8;">Belum ada absen bulan ini.</td></tr>';
+    document.getElementById('isiOrang').innerHTML = ringkas
+      + '<table><tr><th class="nama">Tanggal</th><th>Masuk</th><th>Pulang</th><th>Foto</th><th>Status</th></tr>' + baris + '</table>';
   });
 }
 

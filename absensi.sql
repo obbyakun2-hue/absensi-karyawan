@@ -63,7 +63,7 @@ create policy "absensi terbuka" on public.absensi_izin for all using (true) with
 create policy "absensi terbuka" on public.absensi_settings for all using (true) with check (true);
 
 insert into public.absensi_settings (id, radius_m, potongan_telat)
-values (1, 100, 0)
+values (1, 100, 5000)
 on conflict (id) do nothing;
 
 insert into public.absensi_users (nama, pin, role, gaji_pokok) values
