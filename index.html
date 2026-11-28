@@ -457,14 +457,15 @@ function renderAdminHariIni() {
     var baris = kar.map(function(u) {
       var r = recs.find(function(x){ return x.user_nama === u.nama; });
       var iz = izins.find(function(x){ return x.user_nama === u.nama; });
-      if (iz) return '<tr><td class="nama">' + u.nama + '</td><td>—</td><td>—</td><td>—</td><td><span class="badge izinb">' + iz.jenis + '</span></td></tr>';
-      if (!r) return '<tr><td class="nama">' + u.nama + '</td><td>—</td><td>—</td><td>—</td><td><span class="badge belum">Belum check-in</span></td></tr>';
+      if (iz) return '<tr><td class="nama">' + u.nama + '</td><td>—</td><td>—</td><td>—</td><td><span class="badge izinb">' + iz.jenis + '</span></td><td>—</td></tr>';
+      if (!r) return '<tr><td class="nama">' + u.nama + '</td><td>—</td><td>—</td><td>—</td><td><span class="badge belum">Belum check-in</span></td><td>—</td></tr>';
       return '<tr><td class="nama">' + u.nama + '</td><td>' + jamDari(r.checkin_at) + '</td><td>' + jamDari(r.checkout_at) + '</td>'
         + '<td>' + (r.foto_in ? '<img class="thumb-kecil" src="' + r.foto_in + '">' : '—') + '</td>'
         + '<td>' + (r.status === 'telat' ? '<span class="badge telat">Telat</span>' : '<span class="badge hadir">Tepat waktu</span>')
-        + (r.jarak_in != null ? '<br><span style="color:#94a3b8;">' + r.jarak_in + ' m</span>' : '') + '</td></tr>';
+        + (r.jarak_in != null ? '<br><span style="color:#94a3b8;">' + r.jarak_in + ' m</span>' : '') + '</td>'
+        + '<td><button class="btn btn-kecil btn-out" style="padding:5px 10px;" onclick="hapusAbsen(\'' + r.id + '\',\'' + u.nama + '\')">🗑️</button></td></tr>';
     }).join('');
-    document.getElementById('adminHariIni').innerHTML = '<table><tr><th class="nama">Nama</th><th>Masuk</th><th>Pulang</th><th>Foto</th><th>Status</th></tr>' + baris + '</table>';
+    document.getElementById('adminHariIni').innerHTML = '<table><tr><th class="nama">Nama</th><th>Masuk</th><th>Pulang</th><th>Foto</th><th>Status</th><th>Hapus</th></tr>' + baris + '</table>';
   });
 }
 function renderAdminIzin() {
@@ -479,6 +480,12 @@ function renderAdminIzin() {
       return '<div class="izin-item"><b>' + r.user_nama + '</b> — ' + r.jenis + ', ' + r.tanggal_mulai + ' s/d ' + r.tanggal_selesai + '<br><span style="color:#94a3b8;">' + (r.alasan || '') + '</span>' + aksi + '</div>';
     }).join('');
   });
+}
+function hapusAbsen(id, nama) {
+  if (!confirm('Hapus catatan absen ' + nama + ' ini?\n\nSekali terhapus tidak bisa dikembalikan.')) return;
+  api('absensi_records?id=eq.' + id, { method: 'DELETE' })
+    .then(function(){ renderAdmin(); })
+    .catch(function(){ alert('Gagal menghapus. Cek internet, coba lagi.'); });
 }
 function prosesIzin(id, status) {
   api('absensi_izin?id=eq.' + id, { method: 'PATCH', body: JSON.stringify({ status: status }) }).then(function(){ renderAdmin(); });
@@ -533,10 +540,11 @@ function renderAdminOrang() {
         + '<td>' + jamDari(r.checkin_at) + '</td><td>' + jamDari(r.checkout_at) + '</td>'
         + '<td>' + (r.foto_in ? '<img class="thumb-kecil" src="' + r.foto_in + '">' : '—') + '</td>'
         + '<td>' + (r.status === 'telat' ? '<span class="badge telat">Telat</span>' : '<span class="badge hadir">Tepat</span>')
-        + (r.jarak_in != null ? '<br><span style="color:#94a3b8;">' + r.jarak_in + ' m</span>' : '') + '</td></tr>';
-    }).join('') : '<tr><td colspan="5" style="color:#94a3b8;">Belum ada absen bulan ini.</td></tr>';
+        + (r.jarak_in != null ? '<br><span style="color:#94a3b8;">' + r.jarak_in + ' m</span>' : '') + '</td>'
+        + '<td><button class="btn btn-kecil btn-out" style="padding:5px 10px;" onclick="hapusAbsen(\'' + r.id + '\',\'' + adminPilihNama + '\')">🗑️</button></td></tr>';
+    }).join('') : '<tr><td colspan="6" style="color:#94a3b8;">Belum ada absen bulan ini.</td></tr>';
     document.getElementById('isiOrang').innerHTML = ringkas
-      + '<table><tr><th class="nama">Tanggal</th><th>Masuk</th><th>Pulang</th><th>Foto</th><th>Status</th></tr>' + baris + '</table>';
+      + '<table><tr><th class="nama">Tanggal</th><th>Masuk</th><th>Pulang</th><th>Foto</th><th>Status</th><th>Hapus</th></tr>' + baris + '</table>';
   });
 }
 function renderAdminAtur() {
